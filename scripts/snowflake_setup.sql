@@ -1,0 +1,117 @@
+SELECT
+    CURRENT_ROLE() AS active_role,
+    CURRENT_WAREHOUSE() AS active_warehouse,
+    CURRENT_DATABASE() AS active_database,
+    CURRENT_SCHEMA() AS active_schema;
+
+-- Show available roles
+SHOW ROLES;
+-- Available compute warehouses
+SHOW WAREHOUSES;
+
+-- Available databases
+SHOW DATABASES;
+SHOW DATABASES LIKE 'DBT_PRACTICE';
+
+SHOW SCHEMAS IN DATABASE DBT_PRACTICE;
+
+SHOW TABLES IN SCHEMA DBT_PRACTICE.RAW;
+-- Available schemas
+SHOW SCHEMAS;
+--Select role
+USE ROLE SYSADMIN;
+
+CREATE DATABASE IF NOT EXISTS DBT_PRACTICE;
+
+CREATE SCHEMA IF NOT EXISTS DBT_PRACTICE.RAW;
+CREATE SCHEMA IF NOT EXISTS DBT_PRACTICE.DEV;
+CREATE SCHEMA IF NOT EXISTS DBT_PRACTICE.PROD;
+
+USE ROLE SYSADMIN;
+USE WAREHOUSE COMPUTE_WH;
+USE DATABASE DBT_PRACTICE;
+USE SCHEMA DEV;
+
+
+SELECT
+    CURRENT_ROLE(),
+    CURRENT_WAREHOUSE(),
+    CURRENT_DATABASE(),
+    CURRENT_SCHEMA();
+
+    SELECT *
+FROM DBT_PRACTICE.DEV.STG_CONNECTION_TEST;
+
+--Create synthetic data to populate the pipeline
+
+--Create table for raq_customer
+
+CREATE TABLE IF NOT EXISTS DBT_PRACTICE.RAW.RAW_CUSTOMER (
+    customer_id INTEGER,
+    customer_name VARCHAR(100),
+    email VARCHAR(150),
+    country VARCHAR(50),
+    status VARCHAR(20),
+    created_at TIMESTAMP_NTZ,
+    updated_at TIMESTAMP_NTZ
+);
+
+INSERT INTO DBT_PRACTICE.RAW.RAW_CUSTOMER
+
+VALUES
+(
+    201, '  Ada Okafor  ',
+    'ADA@EXAMPLE.COM', 'nigeria', 'active',
+    '2026-01-01', '2026-01-01'
+),
+(
+    202, 'Kofi Mensah ',
+    ' KOFI@EXAMPLE.COM ', 'GHANA', 'ACTIVE',
+    '2026-01-02', '2026-01-02'
+),
+(
+    203, 'John Smith',
+    'john@example.com', 'united kingdom', 'inactive',
+    '2026-01-03', '2026-01-03'
+),
+(
+    204, 'Mary James',
+    NULL, 'Nigeria', 'active',
+    '2026-01-04', '2026-01-04'
+),
+(
+    205, 'David Cole',
+    'DAVID@EXAMPLE.COM', NULL, 'pending',
+    '2026-01-05', '2026-01-05'
+),
+(
+    206, 'Sarah Williams',
+    'sarah@example.com', '  nigeria  ', NULL,
+    '2026-01-06', '2026-01-06'
+);
+
+SELECT * FROM DBT_PRACTICE.RAW.RAW_CUSTOMER;
+SHOW TABLES LIKE 'RAW_CUSTOMER' IN ACCOUNT;
+
+USE ROLE ACCOUNTADMIN;
+
+SHOW GRANTS ON TABLE DBT_PRACTICE.RAW.RAW_CUSTOMER;
+
+GRANT USAGE ON DATABASE DBT_PRACTICE
+TO ROLE SYSADMIN;
+
+GRANT USAGE ON SCHEMA DBT_PRACTICE.RAW
+TO ROLE SYSADMIN;
+
+GRANT SELECT ON TABLE DBT_PRACTICE.RAW.RAW_CUSTOMER
+TO ROLE SYSADMIN;
+
+SELECT
+    COUNT(*) AS total_records,
+    COUNT(DISTINCT customer_id) AS unique_customers,
+    COUNT_IF(email IS NULL) AS missing_emails,
+    COUNT_IF(country IS NULL) AS missing_countries,
+    COUNT_IF(status IS NULL) AS missing_status
+FROM DBT_PRACTICE.DEV.STG_CUSTOMERS;
+
+

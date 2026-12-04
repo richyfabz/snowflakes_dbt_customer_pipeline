@@ -1,0 +1,28 @@
+# Local Python environments
+.venv/
+venv/
+dbt_venv/
+snowflake_cli_venv/
+__pycache__/
+*.pyc
+
+# Credentials and authentication material
+.env
+.env.*
+!.env.example
+.dbt/
+profiles.yml
+config.toml
+connections.toml
+*.p8
+*.pem
+*.key
+*.pub
+
+# dbt generated artifacts
+target/
+dbt_packages/
+logs/
+
+# Local OS files
+.DS_Store

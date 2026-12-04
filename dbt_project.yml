@@ -1,0 +1,52 @@
+name: 'dbt_coding_practice'
+version: '1.0.0'
+config-version: 2
+
+profile: 'dbt_coding_practice'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+# Define how dbt materializes each model layer.
+models:
+  dbt_coding_practice:
+
+    # Store staging transformation logic as views.
+    staging:
+      +materialized: view
+
+    # Store intermediate business logic as views.
+    intermediate:
+      +materialized: view
+
+    # Persist business-ready records as tables.
+    marts:
+      +materialized: table
+
+seeds:
+  dbt_coding_practice:
+    country_code:
+      +quote_columns: false
+      +column_types:
+        country: varchar(100)
+        country_code: varchar(3)
+        country_code_alpha3: varchar(3)
+        country_numeric_code: varchar(3)
+        continent: varchar(50)
+        region: varchar(100)
+
+# Global variables used by incremental dbt models.
+
+vars:
+
+  # Default number of days to revisit during incremental loads.
+  incremental_lookback_days: 3
