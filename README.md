@@ -131,6 +131,4 @@ The original exercise reported successful reconciliation and stable counts on re
 - Plan backfills for records outside the lookback window, source deletes and changes to reference data.
 - Parameterize database/schema settings, establish CI and orchestration, and introduce least-privilege deployment roles.
 
-## Publication notes
 
-This is a synthetic-data learning and portfolio project, not a production deployment. Account-specific authentication troubleshooting was removed, illustrative email domains were replaced with `example.com`, and the original transformation logic was retained. The exported source was statically inspected; no live Snowflake execution was performed during repository cleanup.
