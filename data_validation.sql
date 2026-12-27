@@ -46,7 +46,7 @@ SELECT
 customer_segment, 
 COUNT(*) AS total_customers,
 MIN(account_age_days) AS min_account_age,
-MAX(account_age_days) AS max_account_age,
+MAX(account_age_days) AS max_account_age
 FROM DBT_PRACTICE.DEV.INT_CUSTOMER_ENRICHED
 GROUP BY customer_segment
 ORDER BY total_customers DESC;
@@ -69,7 +69,7 @@ COALESCE(COUNT_IF(has_email = FALSE), 0) AS customer_without_email,
 COALESCE(COUNT_IF(is_active = TRUE), 0) AS active_customers,
 COALESCE(COUNT_IF(account_age_days < 0), 0) AS invalid_account_age,
 COALESCE(COUNT_IF(account_age_days IS NULL), 0) AS missing_account_age,
-COALESCE(COUNT_IF(profile_completeness = 'INCOMPLETE'), 0) AS incomplete_profiles,
+COALESCE(COUNT_IF(profile_completeness = 'INCOMPLETE'), 0) AS incomplete_profiles
 FROM DBT_PRACTICE.DEV.INT_CUSTOMER_ENRICHED;
 
 -- Inspect the dimenstion table for customer
