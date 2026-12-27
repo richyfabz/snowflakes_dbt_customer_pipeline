@@ -46,7 +46,7 @@ SELECT
 customer_segment, 
 COUNT(*) AS total_customers,
 MIN(account_age_days) AS min_account_age,
-MAX(account_age_days) AS max_account_age,
+MAX(account_age_days) AS max_account_age
 FROM DBT_PRACTICE.DEV.INT_CUSTOMER_ENRICHED
 GROUP BY customer_segment
 ORDER BY total_customers DESC;
@@ -69,7 +69,7 @@ COALESCE(COUNT_IF(has_email = FALSE), 0) AS customer_without_email,
 COALESCE(COUNT_IF(is_active = TRUE), 0) AS active_customers,
 COALESCE(COUNT_IF(account_age_days < 0), 0) AS invalid_account_age,
 COALESCE(COUNT_IF(account_age_days IS NULL), 0) AS missing_account_age,
-COALESCE(COUNT_IF(profile_completeness = 'INCOMPLETE'), 0) AS incomplete_profiles,
+COALESCE(COUNT_IF(profile_completeness = 'INCOMPLETE'), 0) AS incomplete_profiles
 FROM DBT_PRACTICE.DEV.INT_CUSTOMER_ENRICHED;
 
 -- Inspect the dimenstion table for customer
@@ -123,12 +123,12 @@ FROM DBT_PRACTICE.DEV.DIM_CUSTOMER;
 
     FROM VALUES
 
-        (1, ' Nigeria ', 'ADA@EXAMPLE.COM'),
+        (1, ' Nigeria ', 'ADA@GMAIL.COM'),
         (2, '', NULL),
         (3, '   ', ''),
-        (4, NULL, 'john@example.com'),
+        (4, NULL, 'john@gmail.com'),
         (5, 'GHANA', '   '),
-        (6, 'Kenya', 'kofi@example.com')
+        (6, 'Kenya', 'kofi@gmail.com')
 
 )
 
@@ -1135,3 +1135,888 @@ SELECT
 FROM DBT_PRACTICE.DEV.DIM_CUSTOMER_INCREMENTAL
 
 WHERE customer_name = 'Late Arrival Customer';
+
+-- List all files belonging to the current dbt workspace.
+-- This operation does not modify any project files.
+
+LIST 'snow://workspace/USER$.PUBLIC."DBT_coding_practice"/versions/head/';
+
+-- Retrieve the account identifier required by Snowflake CLI.
+-- Also verify the current user and session configuration.
+
+SELECT
+    CURRENT_ORGANIZATION_NAME() || '-' ||
+    CURRENT_ACCOUNT_NAME() AS account_identifier,
+
+    CURRENT_USER() AS username,
+    CURRENT_ROLE() AS current_role,
+    CURRENT_WAREHOUSE() AS warehouse,
+    CURRENT_REGION() AS region;
+
+    USE ROLE ACCOUNTADMIN;
+    DESC USER dammifabz;
+
+    USE ROLE ACCOUNTADMIN;
+    SHOW USERS;
+
+    --ALTER USER "dammifabz"
+    --SET RSA_PUBLIC_KEY =
+    --DESC USER "dammifabz";
+
+    -- Use the administrator role to investigate authentication.
+USE ROLE ACCOUNTADMIN;
+
+-- Retrieve the underlying cause of the failed JWT authentication.
+SELECT JSON_EXTRACT_PATH_TEXT(
+    SYSTEM$GET_LOGIN_FAILURE_DETAILS(
+        'f1b4d98e-d6c9-4b44-9bb9-d93718f6cf93'
+    ),
+    'errorCode'
+) AS authentication_error;
+
+-- Inspect the registered Snowflake user.
+DESC USER "dammifabz";
+
+-- Extract only the relevant authentication properties.
+SELECT
+    "property",
+    "value"
+FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+WHERE "property" IN (
+    'NAME',
+    'LOGIN_NAME',
+    'RSA_PUBLIC_KEY_FP',
+    'DISABLED'
+);
+
+
+-- Establish the existing project environment.
+
+USE WAREHOUSE COMPUTE_WH;
+USE DATABASE DBT_PRACTICE;
+USE SCHEMA DEV;
+
+
+-- Confirm the active execution context.
+
+SELECT
+    CURRENT_DATABASE() AS database_name,
+    CURRENT_SCHEMA() AS schema_name,
+    CURRENT_WAREHOUSE() AS warehouse_name,
+    CURRENT_ROLE() AS active_role;
+
+    -- Identify existing raw data tables.
+
+SHOW TABLES IN SCHEMA DBT_PRACTICE.RAW;
+
+
+-- Identify existing dimensional and snapshot tables.
+
+SHOW TABLES IN SCHEMA DBT_PRACTICE.DEV;
+
+
+-- Identify staging and intermediate views.
+
+SHOW VIEWS IN SCHEMA DBT_PRACTICE.DEV;
+
+-- Compare customer counts across the existing pipeline.
+-- COUNT(DISTINCT) helps identify potential duplicate IDs.
+
+SELECT
+    'RAW_CUSTOMER' AS pipeline_layer,
+    COUNT(*) AS total_records,
+    COUNT(DISTINCT customer_id) AS unique_customers
+FROM DBT_PRACTICE.RAW.RAW_CUSTOMER
+
+UNION ALL
+
+SELECT
+    'STG_CUSTOMERS',
+    COUNT(*),
+    COUNT(DISTINCT customer_id)
+FROM DBT_PRACTICE.DEV.STG_CUSTOMERs
+
+UNION ALL
+
+SELECT
+    'DIM_CUSTOMER',
+    COUNT(*),
+    COUNT(DISTINCT customer_id)
+FROM DBT_PRACTICE.DEV.DIM_CUSTOMER
+
+UNION ALL
+
+SELECT
+    'DIM_CUSTOMER_INCREMENTAL',
+    COUNT(*),
+    COUNT(DISTINCT customer_id)
+FROM DBT_PRACTICE.DEV.DIM_CUSTOMER_INCREMENTAL;
+
+-- Identify duplicate and missing customer identifiers.
+-- A reliable customer dimension must have unique keys.
+
+SELECT
+    COUNT(*) AS total_records,
+
+    COUNT(DISTINCT customer_id) AS unique_customer_ids,
+
+    COUNT(customer_id)
+        - COUNT(DISTINCT customer_id) AS duplicate_ids,
+
+    COUNT_IF(customer_id IS NULL) AS missing_ids
+
+FROM DBT_PRACTICE.DEV.DIM_CUSTOMER_INCREMENTAL;
+
+SHOW FILE FORMATS LIKE 'TRANSACTION_JSON_FORMAT'
+IN SCHEMA DBT_PRACTICE.RAW;
+
+SHOW STAGES LIKE 'TRANSACTION_STAGE'
+IN SCHEMA DBT_PRACTICE.RAW
+
+SELECT COUNT(*) AS raw_record_count
+FROM DBT_PRACTICE.RAW.RAW_TRANSACTIONS;
+
+LIST @DBT_PRACTICE.RAW.TRANSACTION_STAGE/historical/;
+
+-- Read JSON objects directly from the internal stage.
+-- $1 represents the first parsed field: the JSON object.
+
+SELECT
+
+    $1 AS raw_json,
+
+    METADATA$FILENAME AS source_filename,
+
+    METADATA$FILE_ROW_NUMBER AS source_row_number
+
+FROM @DBT_PRACTICE.RAW.TRANSACTION_STAGE/historical/
+
+(
+    FILE_FORMAT => 'DBT_PRACTICE.RAW.TRANSACTION_JSON_FORMAT'
+)
+
+LIMIT 5;
+
+-- Inspect nested JSON attributes before loading.
+-- This is exploratory querying, not permanent transformation.
+
+SELECT
+
+    -- Extract top-level attributes.
+    $1:transaction_id::VARCHAR AS transaction_id,
+
+    $1:customer_id::VARCHAR AS customer_id,
+
+    $1:transaction_date::VARCHAR AS transaction_date,
+
+    -- Navigate into the nested payment object.
+    $1:payment:method::VARCHAR AS payment_method,
+
+    $1:payment:amount AS payment_amount,
+
+    -- Navigate into the nested metadata object.
+    $1:metadata:channel::VARCHAR AS transaction_channel,
+
+    -- Count the number of products in the items array.
+    ARRAY_SIZE($1:items) AS number_of_items
+
+FROM @DBT_PRACTICE.RAW.TRANSACTION_STAGE/historical/
+
+(
+    FILE_FORMAT => 'DBT_PRACTICE.RAW.TRANSACTION_JSON_FORMAT'
+)
+
+LIMIT 10;
+
+-- =====================================================
+-- RAW TRANSACTION RECONCILIATION
+-- =====================================================
+
+-- Compare ingested records against the generator manifest.
+
+SELECT
+
+    -- Count all ingested historical records.
+    COUNT(*) AS total_records,
+
+    -- Count unique transaction business identifiers.
+    COUNT(
+        DISTINCT RAW_PAYLOAD:transaction_id::VARCHAR
+    ) AS unique_transactions,
+
+    -- Count unique source files.
+    COUNT(
+        DISTINCT SOURCE_FILENAME
+    ) AS source_files,
+
+    -- Identify missing transaction identifiers.
+    COUNT_IF(
+        NULLIF(
+            TRIM(RAW_PAYLOAD:transaction_id::VARCHAR),
+            ''
+        ) IS NULL
+    ) AS missing_transaction_ids
+
+FROM DBT_PRACTICE.RAW.RAW_TRANSACTIONS
+
+WHERE INGESTION_BATCH = 'HISTORICAL_BASELINE';
+
+-- Count ingested records from each individual source file.
+-- Compare these counts with the generation manifest.
+
+SELECT
+
+    SOURCE_FILENAME,
+
+    COUNT(*) AS ingested_records,
+
+    MIN(SOURCE_FILE_ROW_NUMBER) AS first_record,
+
+    MAX(SOURCE_FILE_ROW_NUMBER) AS last_record
+
+FROM DBT_PRACTICE.RAW.RAW_TRANSACTIONS
+
+WHERE INGESTION_BATCH = 'HISTORICAL_BASELINE'
+
+GROUP BY SOURCE_FILENAME
+
+ORDER BY SOURCE_FILENAME;
+
+
+-- Extract distinct customer identifiers from the JSON.
+
+WITH transaction_customers AS (
+
+    SELECT DISTINCT
+
+        RAW_PAYLOAD:customer_id::VARCHAR AS customer_id
+
+    FROM DBT_PRACTICE.RAW.RAW_TRANSACTIONS
+
+    WHERE INGESTION_BATCH = 'HISTORICAL_BASELINE'
+
+)
+
+
+-- Identify transaction customers that do not exist
+-- in our existing customer dimension.
+
+SELECT
+
+    transactions.customer_id
+
+FROM transaction_customers AS transactions
+
+LEFT JOIN DBT_PRACTICE.DEV.DIM_CUSTOMER_INCREMENTAL AS customers
+
+    ON transactions.customer_id = customers.customer_id::VARCHAR
+
+WHERE customers.customer_id IS NULL;
+
+
+SELECT COUNT(*) AS total_records
+FROM DBT_PRACTICE.RAW.RAW_TRANSACTIONS;
+
+SELECT COUNT(*) AS total_product_lines
+FROM DBT_PRACTICE.DEV.STG_TRANSACTION_ITEMS;
+
+-- Identify duplicate product-line business keys.
+-- Each transaction can contain multiple product lines.
+
+SELECT
+    transaction_id,
+    line_id,
+    COUNT(*) AS record_count
+
+FROM DBT_PRACTICE.DEV.STG_TRANSACTION_ITEMS
+
+GROUP BY
+    transaction_id,
+    line_id
+
+HAVING COUNT(*) > 1;
+
+-- Validate the completeness of our product-line keys.
+
+SELECT
+    COUNT(*) AS total_product_lines,
+
+    COUNT(DISTINCT transaction_id)
+        AS unique_transactions,
+
+    COALESCE(
+        COUNT_IF(transaction_id IS NULL), 0
+    ) AS missing_transaction_ids,
+
+    COALESCE(
+        COUNT_IF(line_id IS NULL), 0
+    ) AS missing_line_ids,
+
+    COALESCE(
+        COUNT_IF(product_id IS NULL), 0
+    ) AS missing_product_ids
+
+FROM DBT_PRACTICE.DEV.STG_TRANSACTION_ITEMS;
+
+
+-- Analyze product activity across each product category.
+-- Include all transaction statuses for now.
+SELECT
+    product_category,
+
+    COUNT(*) AS total_product_lines,
+
+    COUNT(DISTINCT transaction_id)
+        AS total_transactions,
+
+    SUM(quantity) AS total_quantity,
+
+    ROUND(AVG(unit_price), 2)
+        AS average_unit_price,
+
+    SUM(line_total) AS total_order_value
+
+FROM DBT_PRACTICE.DEV.STG_TRANSACTION_ITEMS
+
+GROUP BY product_category
+
+-- Identify repeated transaction product-line identifiers.
+-- Repeated records may indicate duplicate ingestion
+-- or multiple versions of the same transaction.
+
+SELECT
+    transaction_id,
+    line_id,
+    COUNT(*) AS record_count
+
+FROM DBT_PRACTICE.DEV.STG_TRANSACTION_ITEMS
+
+GROUP BY
+    transaction_id,
+    line_id
+
+HAVING COUNT(*) > 1
+
+ORDER BY record_count DESC;
+
+-- Identify invalid quantities, prices and line totals.
+-- Negative values require investigation because
+-- they may represent returns or invalid source data.
+
+SELECT
+
+    COUNT(*) AS total_product_lines,
+
+    COUNT_IF(quantity IS NULL)
+        AS missing_quantities,
+
+    COUNT_IF(quantity <= 0)
+        AS non_positive_quantities,
+
+    COUNT_IF(unit_price IS NULL)
+        AS missing_prices,
+
+    COUNT_IF(unit_price < 0)
+        AS negative_prices,
+
+    COUNT_IF(line_total IS NULL)
+        AS missing_line_totals
+
+FROM DBT_PRACTICE.DEV.STG_TRANSACTION_ITEMS;
+
+
+-- Confirm that each calculated line total
+-- matches quantity multiplied by unit price.
+
+SELECT
+    transaction_id,
+    line_id,
+    quantity,
+    unit_price,
+    line_total,
+
+    quantity * unit_price AS expected_line_total
+
+FROM DBT_PRACTICE.DEV.STG_TRANSACTION_ITEMS
+
+WHERE line_total IS DISTINCT FROM
+      (quantity * unit_price);
+
+
+-- Establish the product-category distribution.
+-- will be meaningful for product analysis.
+-- All transaction statuses are included for now.
+
+SELECT
+
+    product_category,
+
+    COUNT(*) AS product_lines,
+
+    COUNT(DISTINCT product_id)
+        AS unique_products,
+
+    SUM(quantity)
+        AS total_quantity,
+
+    SUM(line_total)
+        AS gross_line_value
+
+FROM DBT_PRACTICE.DEV.STG_TRANSACTION_ITEMS
+
+GROUP BY product_category
+
+ORDER BY gross_line_value DESC;
+
+
+      -- Inspect the transaction-level staging view.
+-- Identify available attributes for downstream
+-- fact tables and Power BI measures.
+
+SELECT *
+
+FROM DBT_PRACTICE.DEV.STG_TRANSACTIONS
+
+LIMIT 5;
+
+-- Confirm the transaction-level grain.
+-- Compare total records with unique transactions.
+
+SELECT
+    COUNT(*) AS total_records,
+
+    COUNT(DISTINCT transaction_id)
+        AS unique_transactions,
+
+    COUNT_IF(transaction_id IS NULL)
+        AS missing_transaction_ids
+
+FROM DBT_PRACTICE.DEV.STG_TRANSACTIONS;
+
+-- Retrieve the transaction staging schema.
+-- Use the actual column names and data types
+-- when building downstream intermediate models.
+
+DESCRIBE VIEW DBT_PRACTICE.DEV.STG_TRANSACTIONS;
+
+-- Identify the actual transaction statuses
+-- and currencies available for financial reporting.
+
+SELECT
+
+    normalized_status,
+    currency,
+
+    COUNT(*) AS total_transactions,
+
+    SUM(payment_amount) AS total_payment_amount,
+
+    SUM(gross_line_value) AS total_gross_line_value
+
+FROM DBT_PRACTICE.DEV.INT_TRANSACTIONS
+
+GROUP BY
+    normalized_status,
+    currency
+
+ORDER BY total_transactions DESC;
+
+-- Validate the enriched product-line grain,
+-- transaction matching and completed revenue.
+
+SELECT
+
+    COUNT(*) AS total_product_lines,
+
+    COUNT(DISTINCT transaction_id)
+        AS unique_transactions,
+
+    COALESCE(
+        COUNT_IF(has_missing_transaction), 0
+    ) AS unmatched_product_lines,
+
+    SUM(quantity)
+        AS total_quantity,
+
+    SUM(line_total)
+        AS gross_line_value,
+
+    SUM(completed_line_revenue)
+        AS completed_product_revenue,
+
+    SUM(completed_quantity)
+        AS completed_units_sold
+
+FROM DBT_PRACTICE.DEV.INT_TRANSACTION_ITEMS;
+
+-- Validate product counts and surrogate-key uniqueness.
+
+SELECT
+
+    product_category,
+
+    COUNT(*) AS total_products,
+
+    COUNT(DISTINCT product_key)
+        AS unique_product_keys
+
+FROM DBT_PRACTICE.DEV.DIM_PRODUCT
+
+GROUP BY product_category
+
+ORDER BY product_category;
+
+DESCRIBE TABLE DBT_PRACTICE.DEV.DIM_CUSTOMER;
+
+-- Validate calendar continuity and key uniqueness.
+
+SELECT
+
+    MIN(calendar_date) AS earliest_date,
+
+    MAX(calendar_date) AS latest_date,
+
+    COUNT(*) AS total_dates,
+
+    COUNT(DISTINCT date_key)
+        AS unique_date_keys,
+
+    COUNT(*) - COUNT(DISTINCT date_key)
+        AS duplicate_date_keys,
+
+    DATEDIFF(
+        'day',
+        MIN(calendar_date),
+        MAX(calendar_date)
+    ) + 1 - COUNT(DISTINCT calendar_date)
+        AS missing_dates
+
+FROM DBT_PRACTICE.DEV.DIM_DATE;
+
+-- Validate product-line grain, financial totals
+-- and dimension relationship coverage.
+
+SELECT
+
+    COUNT(*) AS total_product_lines,
+
+    COUNT(DISTINCT transaction_item_key)
+        AS unique_item_keys,
+
+    COUNT(DISTINCT transaction_id)
+        AS unique_transactions,
+
+    SUM(quantity)
+        AS total_quantity,
+
+    SUM(completed_quantity)
+        AS completed_units_sold,
+
+    SUM(line_total)
+        AS gross_line_value,
+
+    SUM(completed_line_revenue)
+        AS completed_product_revenue,
+
+    SUM(unsuccessful_line_value)
+        AS unsuccessful_product_value,
+
+    COALESCE(
+        COUNT_IF(has_missing_customer), 0
+    ) AS missing_customer_keys,
+
+    COALESCE(
+        COUNT_IF(has_missing_product), 0
+    ) AS missing_product_keys,
+
+    COALESCE(
+        COUNT_IF(has_missing_date), 0
+    ) AS missing_date_keys,
+
+    COALESCE(
+        COUNT_IF(has_missing_transaction), 0
+    ) AS unmatched_product_lines
+
+FROM DBT_PRACTICE.DEV.FCT_TRANSACTION_ITEMS;
+
+
+
+
+-- =====================================================
+-- FINAL FACT TABLE RECONCILIATION
+-- PURPOSE: Confirm financial consistency, fact grain
+-- and dimension relationship coverage before Power BI.
+-- =====================================================
+
+
+-- 1. Aggregate the transaction-level fact.
+
+WITH transaction_summary AS (
+
+    SELECT
+
+        COUNT(*) AS transaction_count,
+
+        COUNT(DISTINCT transaction_key)
+            AS unique_transaction_keys,
+
+        SUM(payment_amount)
+            AS gross_transaction_value,
+
+        SUM(completed_revenue)
+            AS transaction_revenue,
+
+        SUM(unsuccessful_transaction_value)
+            AS unsuccessful_transaction_value,
+
+        SUM(total_quantity)
+            AS transaction_quantity,
+
+        COUNT_IF(is_completed)
+            AS completed_transactions,
+
+        COALESCE(
+            COUNT_IF(has_missing_customer), 0
+        ) AS missing_customer_keys,
+
+        COALESCE(
+            COUNT_IF(has_missing_date), 0
+        ) AS missing_date_keys
+
+    FROM DBT_PRACTICE.DEV.FCT_TRANSACTIONS
+
+),
+
+
+-- 2. Aggregate the product-line fact independently.
+-- This avoids joining facts at different grains
+-- and accidentally multiplying financial values.
+
+item_summary AS (
+
+    SELECT
+
+        COUNT(*) AS product_line_count,
+
+        COUNT(DISTINCT transaction_item_key)
+            AS unique_item_keys,
+
+        COUNT(DISTINCT transaction_id)
+            AS unique_transactions,
+
+        SUM(line_total)
+            AS gross_product_value,
+
+        SUM(completed_line_revenue)
+            AS product_revenue,
+
+        SUM(unsuccessful_line_value)
+            AS unsuccessful_product_value,
+
+        SUM(quantity)
+            AS product_quantity,
+
+        SUM(completed_quantity)
+            AS completed_units_sold,
+
+        COALESCE(
+            COUNT_IF(has_missing_customer), 0
+        ) AS missing_customer_keys,
+
+        COALESCE(
+            COUNT_IF(has_missing_product), 0
+        ) AS missing_product_keys,
+
+        COALESCE(
+            COUNT_IF(has_missing_date), 0
+        ) AS missing_date_keys,
+
+        COALESCE(
+            COUNT_IF(has_missing_transaction), 0
+        ) AS unmatched_product_lines
+
+    FROM DBT_PRACTICE.DEV.FCT_TRANSACTION_ITEMS
+
+),
+
+
+-- 3. Compare financial values per transaction.
+-- Aggregate product lines before joining to headers.
+
+item_totals AS (
+
+    SELECT
+
+        transaction_id,
+
+        SUM(line_total) AS item_total
+
+    FROM DBT_PRACTICE.DEV.FCT_TRANSACTION_ITEMS
+
+    GROUP BY transaction_id
+
+),
+
+
+-- 4. Identify individual transaction mismatches.
+-- FULL OUTER JOIN also detects missing transactions
+-- on either side of the reconciliation.
+
+transaction_reconciliation AS (
+
+    SELECT
+
+        COALESCE(
+
+            COUNT_IF(
+
+                transactions.transaction_id IS NULL
+
+                OR items.transaction_id IS NULL
+
+                OR transactions.payment_amount
+                    IS DISTINCT FROM items.item_total
+
+            ), 0
+
+        ) AS mismatched_transactions
+
+    FROM DBT_PRACTICE.DEV.FCT_TRANSACTIONS AS transactions
+
+    FULL OUTER JOIN item_totals AS items
+
+        ON transactions.transaction_id
+            = items.transaction_id
+
+)
+
+
+-- 5. Compare the independently aggregated results.
+-- Every difference and missing-key count should be zero.
+
+SELECT
+
+    transactions.transaction_count,
+
+    items.product_line_count,
+
+    transactions.transaction_count
+        - transactions.unique_transaction_keys
+        AS duplicate_transaction_keys,
+
+    items.product_line_count
+        - items.unique_item_keys
+        AS duplicate_item_keys,
+
+    transactions.transaction_count
+        - items.unique_transactions
+        AS transaction_count_difference,
+
+    transactions.gross_transaction_value
+        - items.gross_product_value
+        AS gross_value_difference,
+
+    transactions.transaction_revenue
+        - items.product_revenue
+        AS revenue_difference,
+
+    transactions.unsuccessful_transaction_value
+        - items.unsuccessful_product_value
+        AS unsuccessful_value_difference,
+
+    transactions.transaction_quantity
+        - items.product_quantity
+        AS quantity_difference,
+
+    transactions.missing_customer_keys
+        AS header_missing_customers,
+
+    items.missing_customer_keys
+        AS item_missing_customers,
+
+    transactions.missing_date_keys
+        AS header_missing_dates,
+
+    items.missing_date_keys
+        AS item_missing_dates,
+
+    items.missing_product_keys,
+
+    items.unmatched_product_lines,
+
+    reconciliation.mismatched_transactions
+
+FROM transaction_summary AS transactions
+
+CROSS JOIN item_summary AS items
+
+CROSS JOIN transaction_reconciliation AS reconciliation;
+
+
+-- PURPOSE: Identify the root cause of missing
+-- customer relationships without inspecting
+-- the entire customer pipeline.
+
+SELECT
+
+    transactions.transaction_id,
+    transactions.customer_id,
+
+    transactions.transaction_status,
+    transactions.completed_revenue,
+
+    -- Determine where the customer relationship
+    -- stopped being available.
+
+    CASE
+
+        WHEN transactions.customer_id IS NULL
+            THEN 'Missing customer ID'
+
+        WHEN TRY_TO_NUMBER(
+            transactions.customer_id
+        ) IS NULL
+            THEN 'Invalid customer ID'
+
+        WHEN EXISTS (
+
+            SELECT 1
+
+            FROM DBT_PRACTICE.DEV.STG_CUSTOMERS
+                AS customers
+
+            WHERE customers.customer_id =
+                TRY_TO_NUMBER(transactions.customer_id)
+
+        )
+            THEN 'Customer exists in staging'
+
+        ELSE 'Customer absent from staging'
+
+    END AS missing_customer_reason
+
+FROM DBT_PRACTICE.DEV.FCT_TRANSACTIONS
+    AS transactions
+
+WHERE transactions.has_missing_customer = TRUE
+
+ORDER BY transactions.customer_id;
+
+SELECT
+
+    CURRENT_USER() AS username,
+
+    CURRENT_ACCOUNT() AS account_identifier,
+
+    CURRENT_ROLE() AS current_role,
+
+    CURRENT_WAREHOUSE() AS warehouse;
+
+
+-- Display existing API integrations in Snowflake.
+-- This is a read-only operation.
+
+SHOW API INTEGRATIONS;
+
+DESC API INTEGRATION "DBT_coding_practice";
+SHOW GIT REPOSITORIES IN ACCOUNT;

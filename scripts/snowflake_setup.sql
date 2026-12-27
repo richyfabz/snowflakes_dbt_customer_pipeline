@@ -61,17 +61,17 @@ INSERT INTO DBT_PRACTICE.RAW.RAW_CUSTOMER
 VALUES
 (
     201, '  Ada Okafor  ',
-    'ADA@EXAMPLE.COM', 'nigeria', 'active',
+    'ADA@GMAIL.COM', 'nigeria', 'active',
     '2026-01-01', '2026-01-01'
 ),
 (
     202, 'Kofi Mensah ',
-    ' KOFI@EXAMPLE.COM ', 'GHANA', 'ACTIVE',
+    ' KOFI@GMAIL.COM ', 'GHANA', 'ACTIVE',
     '2026-01-02', '2026-01-02'
 ),
 (
     203, 'John Smith',
-    'john@example.com', 'united kingdom', 'inactive',
+    'john@gmail.com', 'united kingdom', 'inactive',
     '2026-01-03', '2026-01-03'
 ),
 (
@@ -81,12 +81,12 @@ VALUES
 ),
 (
     205, 'David Cole',
-    'DAVID@EXAMPLE.COM', NULL, 'pending',
+    'DAVID@GMAIL.COM', NULL, 'pending',
     '2026-01-05', '2026-01-05'
 ),
 (
     206, 'Sarah Williams',
-    'sarah@example.com', '  nigeria  ', NULL,
+    'sarah@gmail.com', '  nigeria  ', NULL,
     '2026-01-06', '2026-01-06'
 );
 
@@ -113,5 +113,3 @@ SELECT
     COUNT_IF(country IS NULL) AS missing_countries,
     COUNT_IF(status IS NULL) AS missing_status
 FROM DBT_PRACTICE.DEV.STG_CUSTOMERS;
-
-

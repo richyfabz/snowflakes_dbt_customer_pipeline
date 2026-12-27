@@ -1,12 +1,39 @@
 version: 2
 
 sources:
+
+  # Register the raw Snowflake data sources.
   - name: raw
+
     database: DBT_PRACTICE
     schema: RAW
 
-    description: Raw synthetic customer data
-
     tables:
+
+      # structured customer data.
       - name: raw_customer
-        description: Raw customer records from the source system
+        description: Raw customer records.
+
+      # semi-structured transaction data.
+      - name: raw_transactions
+        description: Nested JSON customer transactions.
+
+        columns:
+
+          # Original nested JSON object.
+          - name: raw_payload
+            description: Original transaction JSON payload.
+
+          # Source file traceability.
+          - name: source_filename
+            description: Original source filename.
+
+          - name: source_file_row_number
+            description: Record position within the source file.
+
+          # Ingestion traceability.
+          - name: ingested_at
+            description: Record ingestion timestamp.
+
+          - name: ingestion_batch
+            description: Logical ingestion batch identifier.

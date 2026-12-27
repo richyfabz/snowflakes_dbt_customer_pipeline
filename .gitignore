@@ -26,3 +26,7 @@ logs/
 
 # Local OS files
 .DS_Store
+dbt_internal_packages/
+
+# Local dbt user metadata
+.user.yml
