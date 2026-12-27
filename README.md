@@ -322,8 +322,3 @@ The dashboard analyzes current customer attributes rather than historical as-of 
 - **Power BI development:** semantic modeling, DAX, filter context, date hierarchies, drill-down, drill-through, bookmarks, synchronized slicers, interactive visual design and KPI validation.
 - **Version control:** preserving the original repository while selectively integrating the new Snowflake transformation logic and BI deliverables.
 
----
-
-**Author:** [Richard Fabunmi](https://github.com/richyfabz)
-
-*Built as an end-to-end data engineering and business intelligence portfolio project.*
