@@ -2,9 +2,7 @@
 
 **End-to-end customer, transaction and product analytics**
 
-An analytics engineering portfolio project that transforms synthetic customer records and nested transaction JSON into analytics-ready dimensional models in Snowflake, then delivers an interactive Power BI report for executive, customer and sales analysis.
-
-The project extends the original customer ELT pipeline with transaction processing, product-line normalization, financial reconciliation and a multi-fact BI semantic model. It demonstrates both the engineering required to make data reliable and the reporting design required to make that data useful.
+An analytics engineering  project that transforms customer records and nested transaction JSON into analytics-ready dimensional models in Snowflake, then delivers an interactive Power BI report for executive, customer and sales analysis.
 
 **Stack:** Python · SQL · Snowflake · dbt · Jinja · Power BI · DAX · Git
 
@@ -21,7 +19,7 @@ The project extends the original customer ELT pipeline with transaction processi
 | Distinct products | 60 |
 | Purchasing customers | 872 |
 
-These values describe the synthetic dataset used during the report build, with no slicer selection. They are illustrative portfolio results, not actual business performance. Values can change when the source data is regenerated or refreshed.
+These values describe the dataset used during the report build, with no slicer selection. 
 
 ## 1. Architecture
 
